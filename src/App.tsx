@@ -54,12 +54,16 @@ export default function App() {
   const cam = camera.state;
   const live = cam.status === "live";
   const mirror = cam.facing === "user";
-  const engine = useVisionEngine({ canvas, video: camera.video, running: live, settings, mirror, raw });
+  const engine = useVisionEngine({ canvas, video: camera.video, running: live, settings, mirror, raw, cameraFps: cam.fps });
   const recorder = useRecorder(canvas, settings.mode);
 
-  useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => {
+    const id = setTimeout(() => saveSettings(settings), 300);
+    return () => clearTimeout(id);
+  }, [settings]);
 
   const set = useCallback(<K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v })), []);
+  const setMode = useCallback((m: Settings["mode"]) => setSettings((s) => ({ ...s, mode: m })), []);
 
   const takePhoto = useCallback(() => {
     const shot = engine.capture(settings);
@@ -118,7 +122,7 @@ export default function App() {
       {flash && <div className="pointer-events-none absolute inset-0 bg-white/70" />}
     </>
   );
-  const reset = () => setSettings((s) => resetSettings(s));
+  const reset = useCallback(() => setSettings((s) => resetSettings(s)), []);
 
   if (!desktop) {
     return (
@@ -132,7 +136,7 @@ export default function App() {
           camera={cam}
           info={engine.info}
           mode={settings.mode}
-          onMode={(m) => set("mode", m)}
+          onMode={setMode}
           kind={kind}
           onKind={setKind}
           onShutter={kind === "photo" ? takePhoto : toggleRecording}
@@ -187,7 +191,7 @@ export default function App() {
             </Viewport>
           </div>
           <div className="safe-bottom space-y-2 border-t border-line bg-void px-2 pt-2">
-            <ModeBar mode={settings.mode} onChange={(m) => set("mode", m)} />
+            <ModeBar mode={settings.mode} onChange={setMode} />
             <CaptureBar
               kind={kind}
               onKind={setKind}

@@ -10,6 +10,8 @@ export interface CameraState {
   label: string;
   width: number;
   height: number;
+  /** Frame rate the camera reports (frames are drawn at this rate). */
+  fps: number;
 }
 
 /** Turns a getUserMedia failure into advice a person can act on. */
@@ -42,11 +44,16 @@ export function useCamera() {
     v.setAttribute("muted", "");
     v.muted = true;
     v.autoplay = true;
+    // In the page but invisible: some browsers only report new frames
+    // (requestVideoFrameCallback) for video elements that are in the document.
+    v.setAttribute("aria-hidden", "true");
+    Object.assign(v.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", opacity: "0", pointerEvents: "none", zIndex: "-1" });
+    document.body.appendChild(v);
     videoRef.current = v;
   }
   const streamRef = useRef<MediaStream | null>(null);
   const wantLive = useRef(false);
-  const [state, setState] = useState<CameraState>({ status: "idle", facing: "environment", error: null, label: "", width: 0, height: 0 });
+  const [state, setState] = useState<CameraState>({ status: "idle", facing: "environment", error: null, label: "", width: 0, height: 0, fps: 30 });
   const facingRef = useRef<Facing>("environment");
 
   const release = useCallback(() => {
@@ -92,6 +99,7 @@ export function useCamera() {
         label: track?.label ?? "",
         width: st.width ?? v.videoWidth,
         height: st.height ?? v.videoHeight,
+        fps: st.frameRate ?? 30,
       });
       track?.addEventListener("ended", () => setState((s) => (s.status === "live" ? { ...s, status: "error", error: "摄像头已断开，请点「重试」。" } : s)));
     } catch (e) {

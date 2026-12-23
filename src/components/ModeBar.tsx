@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { MODE_INFO, type VisionMode } from "../lib/settings";
 
 const ORDER: VisionMode[] = ["multispectral", "polarization", "compound", "hyper"];
@@ -8,7 +9,7 @@ const TONE: Record<VisionMode, string> = {
   hyper: "#d7e3e6",
 };
 
-export function ModeBar({ mode, onChange }: { mode: VisionMode; onChange: (m: VisionMode) => void }) {
+export const ModeBar = memo(function ModeBar({ mode, onChange }: { mode: VisionMode; onChange: (m: VisionMode) => void }) {
   return (
     <nav className="grid grid-cols-4 gap-px border border-line bg-line" aria-label="视觉模式">
       {ORDER.map((m) => {
@@ -32,4 +33,4 @@ export function ModeBar({ mode, onChange }: { mode: VisionMode; onChange: (m: Vi
       })}
     </nav>
   );
-}
+});

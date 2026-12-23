@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { SPECTRAL_INFO, type Settings } from "../lib/settings";
 import { Panel, Segmented, Slider, Toggle } from "./ui";
 
@@ -48,7 +49,8 @@ function ModeControls({ s, set }: { s: Settings; set: Set }) {
   }
 }
 
-export function ControlPanel({ s, set, onReset }: { s: Settings; set: Set; onReset: () => void }) {
+// Memoized: re-renders only when settings change, not on the twice-a-second status updates.
+export const ControlPanel = memo(function ControlPanel({ s, set, onReset }: { s: Settings; set: Set; onReset: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <Panel title="MODE PARAMETERS · 模式参数" tag={s.mode.toUpperCase()}>
@@ -73,4 +75,4 @@ export function ControlPanel({ s, set, onReset }: { s: Settings; set: Set; onRes
       </Panel>
     </div>
   );
-}
+});

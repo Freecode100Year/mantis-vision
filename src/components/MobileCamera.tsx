@@ -39,7 +39,9 @@ export function MobileCamera(props: {
   const { camera, info, mode, kind, recording, sheet } = props;
   const m = MODE_INFO[mode];
   const mmss = `${String(Math.floor(props.elapsed / 60)).padStart(2, "0")}:${String(Math.floor(props.elapsed % 60)).padStart(2, "0")}`;
-  const chip = "rounded-full border border-white/15 bg-black/45 px-3 py-1.5 font-mono text-[11px] backdrop-blur-md";
+  // Blur over a full-screen live canvas is costly to composite; low-power mode drops it.
+  const blur = props.lowPower ? "" : "backdrop-blur-md";
+  const chip = `rounded-full border border-white/15 bg-black/55 px-3 py-1.5 font-mono text-[11px] ${blur}`;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-black text-ink">
@@ -102,7 +104,7 @@ export function MobileCamera(props: {
           </button>
           <div className="flex flex-col items-center gap-2">
             <button type="button" onClick={props.onFlip} disabled={recording} aria-label="切换前后摄像头"
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/45 text-xl backdrop-blur-md disabled:opacity-40">
+              className={`flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/55 text-xl ${blur} disabled:opacity-40`}>
               ⟲
             </button>
           </div>
@@ -120,7 +122,7 @@ export function MobileCamera(props: {
       {/* Slide-up sheet for settings or scene data */}
       {sheet !== "none" && (
         <div className="absolute inset-0 z-30 flex flex-col justify-end" onClick={() => props.onSheet("none")}>
-          <div className="safe-bottom max-h-[62vh] overflow-y-auto rounded-t-2xl border-t border-line bg-void/90 px-3 pb-4 pt-2 backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+          <div className={`safe-bottom max-h-[62vh] overflow-y-auto rounded-t-2xl border-t border-line px-3 pb-4 pt-2 ${props.lowPower ? "bg-void" : "bg-void/90 backdrop-blur-xl"}`} onClick={(e) => e.stopPropagation()}>
             <div className="sticky top-0 z-10 -mx-3 mb-2 flex items-center justify-between bg-void/95 px-4 py-2">
               <span className="font-mono text-[11px] tracking-[0.25em] text-cyan">{sheet === "controls" ? "CONSOLE · 调节" : "DATA · 视觉数据"}</span>
               <button type="button" onClick={() => props.onSheet("none")} className="rounded-full border border-line px-3 py-1 text-[11px] text-dim">完成</button>

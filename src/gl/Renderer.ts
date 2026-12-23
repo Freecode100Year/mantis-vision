@@ -45,6 +45,10 @@ export class Renderer {
   private cur: Target;
   private hasFrame = false;
   private lost = false;
+  // Asynchronous read-back of the analysis buffer (pixel pack buffer + fence),
+  // so reading statistics never stalls the GPU pipeline.
+  private pbo: WebGLBuffer;
+  private fence: WebGLSync | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", {
@@ -77,6 +81,10 @@ export class Renderer {
     this.videoTex = this.texture();
     this.prev = this.target(ANALYSIS_W, ANALYSIS_H);
     this.cur = this.target(ANALYSIS_W, ANALYSIS_H);
+    this.pbo = gl.createBuffer()!;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, ANALYSIS_W * ANALYSIS_H * 4, gl.STREAM_READ);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
 
   get contextLost(): boolean {
@@ -99,8 +107,12 @@ export class Renderer {
     return true;
   }
 
-  /** Draws the processed frame to the canvas (preview and video recording). */
-  draw(video: HTMLVideoElement, s: Settings, o: FrameOptions): void {
+  /**
+   * Draws the processed frame to the canvas (preview and video recording).
+   * analyze: also run the low-resolution analysis pass. Hypervision needs it every
+   * frame (it is the motion reference); otherwise only when statistics are due.
+   */
+  draw(video: HTMLVideoElement, s: Settings, o: FrameOptions, analyze = true): void {
     if (!this.hasFrame || this.contextLost) return;
     const gl = this.gl;
     const w = Math.max(1, Math.round(o.width));
@@ -112,7 +124,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     this.drawVision(video, s, o, { x: 0, y: 0, w, h });
-    this.runAnalysis(video);
+    if (analyze) this.runAnalysis(video);
   }
 
   /**
@@ -139,20 +151,45 @@ export class Renderer {
     return new ImageData(out, w, h);
   }
 
-  /** The latest analysis buffer (R luminance, G change, B edges), ANALYSIS_W x ANALYSIS_H. */
-  readAnalysis(): Uint8Array | null {
-    if (!this.hasFrame || this.contextLost) return null;
+  /**
+   * Starts copying the latest analysis buffer (R luminance, G change, B edges,
+   * ANALYSIS_W x ANALYSIS_H) into a pack buffer without waiting for the GPU.
+   * Collect it with takeAnalysis() on a later frame.
+   */
+  requestAnalysis(): boolean {
+    if (!this.hasFrame || this.contextLost || this.fence) return false;
     const gl = this.gl;
-    const px = new Uint8Array(ANALYSIS_W * ANALYSIS_H * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.prev.fb); // prev now holds the most recent pass
-    gl.readPixels(0, 0, ANALYSIS_W, ANALYSIS_H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.prev.fb); // prev holds the most recent pass
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.readPixels(0, 0, ANALYSIS_W, ANALYSIS_H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return true;
+  }
+
+  /** The requested analysis buffer once the GPU has finished it, else null (try again next frame). */
+  takeAnalysis(): Uint8Array | null {
+    if (!this.fence || this.contextLost) return null;
+    const gl = this.gl;
+    const st = gl.clientWaitSync(this.fence, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) return null;
+    gl.deleteSync(this.fence);
+    this.fence = null;
+    if (st === gl.WAIT_FAILED) return null;
+    const px = new Uint8Array(ANALYSIS_W * ANALYSIS_H * 4);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     return px;
   }
 
   dispose(): void {
     const gl = this.gl;
     for (const t of [this.prev, this.cur]) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); }
+    if (this.fence) gl.deleteSync(this.fence);
+    gl.deleteBuffer(this.pbo);
     gl.deleteTexture(this.videoTex);
     gl.deleteProgram(this.vision);
     gl.deleteProgram(this.analysis);
