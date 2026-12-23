@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CaptureBar, type CaptureKind } from "./components/CaptureBar";
-import { CaptureReview, type Capture } from "./components/CaptureReview";
+import type { Capture } from "./components/CaptureReview";
 import { ControlPanel } from "./components/ControlPanel";
 import { DataPanel } from "./components/DataPanel";
 import { MobileCamera, type Sheet } from "./components/MobileCamera";
@@ -14,6 +14,9 @@ import { useVisionEngine } from "./hooks/useVisionEngine";
 import { imageDataToCanvas } from "./lib/compose";
 import { describeCapture } from "./lib/media";
 import { loadSettings, resetSettings, saveSettings, type Settings } from "./lib/settings";
+
+// The review screen (and image composition) loads only when a photo or video is taken.
+const CaptureReview = lazy(() => import("./components/CaptureReview").then((m) => ({ default: m.CaptureReview })));
 
 /** true on screens wide enough for the side panels (computers, tablets in landscape). */
 function useDesktop(): boolean {
@@ -65,11 +68,22 @@ export default function App() {
   const set = useCallback(<K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v })), []);
   const setMode = useCallback((m: Settings["mode"]) => setSettings((s) => ({ ...s, mode: m })), []);
 
-  const takePhoto = useCallback(() => {
-    const shot = engine.capture(settings);
-    if (!shot) return;
+  const [shooting, setShooting] = useState(false);
+  const takePhoto = useCallback(async () => {
+    if (shooting) return;
+    setShooting(true);
     setFlash(true);
     setTimeout(() => setFlash(false), 120);
+    let shot: Awaited<ReturnType<typeof engine.capture>> = null;
+    try {
+      // Full sensor resolution where the browser offers it, else the current video frame.
+      const still = await camera.takeStill();
+      shot = await engine.capture(settings, still);
+      still?.close();
+    } finally {
+      setShooting(false);
+    }
+    if (!shot) return;
     const effect = imageDataToCanvas(shot.effect);
     const date = new Date();
     const info = describeCapture(settings, { facing: cam.facing, width: effect.width, height: effect.height, date });
@@ -77,7 +91,7 @@ export default function App() {
     setThumb(thumbnail(effect));
     setLast((prev) => { if (prev?.kind === "video") URL.revokeObjectURL(prev.url); return c; });
     setReview(c);
-  }, [engine, settings, cam.facing]);
+  }, [engine, settings, cam.facing, camera, shooting]);
 
   const toggleRecording = useCallback(async () => {
     if (!recorder.recording) { recorder.start(); return; }
@@ -168,7 +182,7 @@ export default function App() {
             busy={cam.status === "starting"}
           />
         )}
-        {review && <CaptureReview capture={review} onClose={() => setReview(null)} />}
+        {review && <Suspense fallback={null}><CaptureReview capture={review} onClose={() => setReview(null)} /></Suspense>}
       </>
     );
   }
@@ -214,7 +228,7 @@ export default function App() {
         )}
       </div>
       {showStart && <StartScreen onStart={camera.start} error={error} busy={cam.status === "starting"} />}
-      {review && <CaptureReview capture={review} onClose={() => setReview(null)} />}
+      {review && <Suspense fallback={null}><CaptureReview capture={review} onClose={() => setReview(null)} /></Suspense>}
     </div>
   );
 }

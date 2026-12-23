@@ -17,6 +17,23 @@ uniform float uMirror;      // 1 = front camera (mirror)
 uniform float uFit;         // 1 = cover the frame, 0 = show the whole camera frame
 uniform float uTime;        // seconds
 uniform float uPx;          // device pixels per CSS pixel
+uniform float uFlipY;       // 1 = rows bottom-up in memory read top-down (photo read-back without a CPU flip)
+`;
+
+// Mip-mapped feature texture (half camera resolution): R = mean luminance,
+// G = mean of luminance squared. Its mip levels give local means and local
+// variance over any neighbourhood with one texture fetch instead of many taps.
+export const FEATURES = /* glsl */ `
+uniform sampler2D uFeat;
+uniform float uFeatScale;   // camera texels per feature texel (level 0)
+// Mean luminance over a box about 'size' camera texels wide.
+float localMean(vec2 uv, float size) {
+  return textureLod(uFeat, uv, log2(max(size / uFeatScale, 1.0))).r;
+}
+// (mean, mean of squares) over a box about 'size' camera texels wide.
+vec2 localMoments(vec2 uv, float size) {
+  return textureLod(uFeat, uv, log2(max(size / uFeatScale, 1.0))).rg;
+}
 `;
 
 export const COMMON = /* glsl */ `
@@ -63,16 +80,6 @@ vec2 sobel(vec2 uv, float step_) {
   return vec2((tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl), (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr));
 }
 
-// Mean luminance on a ring of 8 taps (a cheap wide blur for local contrast).
-float ringMean(vec2 uv, float radius) {
-  vec2 t = texel() * radius;
-  float s = 0.0;
-  for (int i = 0; i < 8; i++) {
-    float a = float(i) * PI / 4.0;
-    s += camL(uv + t * vec2(cos(a), sin(a)));
-  }
-  return s / 8.0;
-}
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 `;

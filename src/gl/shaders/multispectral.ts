@@ -32,7 +32,8 @@ vec3 multispectral(vec2 uv) {
     // Violet monochrome of the pseudo-UV band, with a hot core for the brightest returns.
     float t = smoothstep(0.02, 0.9, uvb);
     vec3 col = mix(vec3(0.03, 0.0, 0.09), vec3(0.58, 0.42, 1.0), t);
-    return col + vec3(0.85, 0.92, 1.0) * pow(t, 4.0) * 0.6;
+    float t2 = t * t;
+    return col + vec3(0.85, 0.92, 1.0) * (t2 * t2) * 0.6;
   }
   // Five pseudo-bands (UV, B, G, R, NIR) projected onto three display axes that
   // separate materials: NIR excess (foliage, skin) -> orange, short-wave excess

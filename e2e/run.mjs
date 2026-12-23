@@ -65,10 +65,13 @@ try {
   // photo
   await mode("复眼"); await sleep(800);
   const shutter = `(() => { const b = document.querySelector('button[aria-label="拍照"]'); b && b.click(); return !!b; })()`;
-  console.log("photo shutter:", await ev(shutter)); await sleep(2500);
+  console.log("photo shutter:", await ev(shutter));
+  for (let i = 0; i < 40 && !(await ev(`!!document.querySelector('[role=dialog]')`)); i++) await sleep(250);
   console.log("review:", await ev(`document.querySelector('[role=dialog]') ? "open" : "none"`));
   await shot("F1-review-effect");
-  await click("并排比较"); await sleep(1500); await shot("F2-review-compare");
+  await click("并排比较");
+  for (let i = 0; i < 40 && !(await ev(`(() => { const i = document.querySelector('[role=dialog] img'); return !!(i && i.naturalWidth > 2000); })()`)); i++) await sleep(250);
+  await shot("F2-review-compare");
   console.log("photo size:", await ev(`(() => { const i = document.querySelector('[role=dialog] img'); return i ? i.naturalWidth + "x" + i.naturalHeight : "none"; })()`));
   await click("CLOSE"); await sleep(500);
   // video

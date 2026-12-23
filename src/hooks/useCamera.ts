@@ -78,7 +78,7 @@ export function useCamera() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+          video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
         });
       } catch (e) {
         if (e instanceof DOMException && e.name === "OverconstrainedError") stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
@@ -140,5 +140,24 @@ export function useCamera() {
     return () => v.removeEventListener("resize", onResize);
   }, []);
 
-  return { video: videoRef.current, state, start, flip };
+  /**
+   * A full-resolution still from the sensor where the browser can take one
+   * (ImageCapture: Chrome on Android); null elsewhere, then the video frame is used.
+   */
+  const takeStill = useCallback(async (): Promise<ImageBitmap | null> => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(): Promise<Blob> } }).ImageCapture;
+    if (!track || !IC) return null;
+    try {
+      const blob = await Promise.race([
+        new IC(track).takePhoto(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 2500)),
+      ]);
+      return await createImageBitmap(blob);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  return { video: videoRef.current, state, start, flip, takeStill };
 }

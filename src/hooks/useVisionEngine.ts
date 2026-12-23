@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Renderer, RendererError } from "../gl/Renderer";
+import { Renderer, RendererError, type FrameSource } from "../gl/Renderer";
 import { capFactor, PIXEL_CAP, PIXEL_CAP_LOW, QualityController } from "../lib/quality";
 import type { Settings } from "../lib/settings";
 import type { SceneStats } from "../lib/stats";
@@ -129,7 +129,14 @@ export function useVisionEngine(opts: {
       const statsDue = !statsPending && t - lastStats > STATS_INTERVAL;
       // Hypervision's motion reference advances only on a real new camera frame.
       const analyze = (o.settings.mode === "hyper" && newFrame) || statsDue;
-      r.draw(video, o.settings, { width: w, height: h, pxScale: k, mirror: o.mirror, cover: true, raw: o.raw, time: (t - t0) / 1000 }, analyze);
+      try {
+        r.draw(o.settings, { width: w, height: h, pxScale: k, mirror: o.mirror, cover: true, raw: o.raw, time: (t - t0) / 1000 }, analyze);
+      } catch (e) {
+        // A mode's program failed to compile on this GPU: report it once and stop.
+        cancelAnimationFrame(raf);
+        setError(e instanceof RendererError ? e.message : "渲染失败：" + String(e));
+        return;
+      }
       if (statsDue && r.requestAnalysis()) { statsPending = true; lastStats = t; }
       if (t - lastInfo > 500) {
         lastInfo = t;
@@ -147,26 +154,34 @@ export function useVisionEngine(opts: {
     };
   }, [running, video, canvas]);
 
-  /** Renders the current camera frame at full camera resolution (photos). */
-  const capture = useCallback((settings: Settings): { effect: ImageData; original: HTMLCanvasElement } | null => {
+  /**
+   * Renders a photo: from a full-resolution still when one is given (ImageCapture),
+   * else from the current camera frame. Asynchronous: the GPU read-back does not
+   * block the page. Longest side up to 4096 px (or what the GPU allows).
+   */
+  const capture = useCallback(async (settings: Settings, still?: ImageBitmap | null): Promise<{ effect: ImageData; original: HTMLCanvasElement } | null> => {
     const r = rendererRef.current;
     const v = live.current.video;
-    if (!r || !v || !v.videoWidth) return null;
-    r.upload(v);
+    if (!r || !v) return null;
+    const src: FrameSource = still ?? v;
+    if (!r.upload(src)) return null;
+    const sw = still ? still.width : v.videoWidth;
+    const sh = still ? still.height : v.videoHeight;
     const limit = Math.min(r.maxSize, 4096);
-    const k = Math.min(1, limit / Math.max(v.videoWidth, v.videoHeight));
-    const w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+    const k = Math.min(1, limit / Math.max(sw, sh));
+    const w = Math.round(sw * k), h = Math.round(sh * k);
     const cssW = cssSize.current.w || w;
-    const effect = r.capture(v, { ...settings, compare: false }, {
-      width: w, height: h, pxScale: Math.max(1, w / cssW), mirror: live.current.mirror, cover: false, time: performance.now() / 1000,
+    const mirror = live.current.mirror;
+    const effect = await r.capture({ ...settings, compare: false }, {
+      width: w, height: h, pxScale: Math.max(1, w / cssW), mirror, cover: false, time: performance.now() / 1000,
     });
-    dirty.current = true; // the capture rebound the default framebuffer; redraw the preview
+    dirty.current = true; // the preview must be drawn again from the live camera
     const original = document.createElement("canvas");
     original.width = w;
     original.height = h;
     const ctx = original.getContext("2d")!;
-    if (live.current.mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(v, 0, 0, w, h);
+    if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(src, 0, 0, w, h);
     return { effect, original };
   }, []);
 

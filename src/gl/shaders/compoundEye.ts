@@ -37,8 +37,10 @@ vec3 lens(vec2 gv, vec2 cellCenterPx, float cellPx, float spreadPx, vec3 tint, f
   float edge = 0.5 * uHexSize;
   float aa = 1.2 * uPx / cellPx;
   float inside = 1.0 - smoothstep(edge - aa, edge, d);
-  float dome = 1.0 - 0.55 * pow(d / max(edge, 1e-3), 2.0);   // curved lens shading
-  float spec = exp(-pow(length(gv - vec2(-0.12, -0.14)) / 0.09, 2.0)) * 0.35;
+  float dn = d / max(edge, 1e-3);
+  float dome = 1.0 - 0.55 * dn * dn;   // curved lens shading
+  float sd = length(gv - vec2(-0.12, -0.14)) / 0.09;
+  float spec = exp(-sd * sd) * 0.35;
   float flick = uDynamic > 0.5 ? 0.94 + 0.06 * sin(uTime * 3.1 + id * 11.0) : 1.0;
   vec3 col = seen * tint * dome * flick + spec;
   vec3 chitin = vec3(0.02, 0.035, 0.04);      // the dark wall between lenses

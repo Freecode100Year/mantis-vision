@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { canvasToFile, sideBySide } from "../lib/compose";
 import { extensionFor, fileName, saveFile, type CaptureInfo, type PhotoFormat } from "../lib/media";
 import type { VisionMode } from "../lib/settings";
@@ -19,10 +19,19 @@ export function CaptureReview({ capture, onClose }: { capture: Capture; onClose:
     () => (capture.kind === "photo" ? sideBySide(capture.original, capture.effect, capture.info) : null),
     [capture],
   );
-  const preview = useMemo(() => {
-    if (capture.kind !== "photo") return null;
+  // Preview encoded off the main thread's critical path (toBlob), shown as an object URL.
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (capture.kind !== "photo") return;
     const c = view === "effect" ? capture.effect : view === "original" ? capture.original : compare!;
-    return c.toDataURL("image/jpeg", 0.85);
+    let url: string | null = null;
+    let cancelled = false;
+    c.toBlob((b) => {
+      if (!b || cancelled) return;
+      url = URL.createObjectURL(b);
+      setPreview(url);
+    }, "image/jpeg", 0.85);
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
   }, [capture, view, compare]);
 
   const save = async (which: View | "video") => {
@@ -53,7 +62,8 @@ export function CaptureReview({ capture, onClose }: { capture: Capture; onClose:
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 lg:flex-row">
         <div className="flex min-h-0 flex-1 items-center justify-center">
           {capture.kind === "photo" ? (
-            <img src={preview!} alt="拍摄结果" className="max-h-[60vh] max-w-full border border-line object-contain lg:max-h-[78vh]" />
+            preview ? <img src={preview} alt="拍摄结果" className="max-h-[60vh] max-w-full border border-line object-contain lg:max-h-[78vh]" />
+              : <div className="font-mono text-xs tracking-widest text-dim">RENDERING…</div>
           ) : (
             <video src={capture.url} controls playsInline className="max-h-[60vh] max-w-full border border-line lg:max-h-[78vh]" />
           )}
