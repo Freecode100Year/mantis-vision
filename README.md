@@ -60,9 +60,13 @@
 ## 技术架构
 - React 19 + TypeScript + Vite + Tailwind CSS 4，纯静态网站，部署在 Cloudflare。
 - 原生 WebGL2：`src/gl/Renderer.ts`。可复用的 GLSL 模块在 `src/gl/shaders/`：`common`（坐标、颜色空间、Sobel、环形均值）、`multispectral`、`polarization`、`compoundEye`、`hypervision`，由 `index.ts` 组合成主着色器和分析着色器。
-- 每帧：上传摄像头画面 → 主着色器输出到屏幕 → 160×120 的分析通道（亮度、帧间变化、边缘）留在显卡里，下一帧用作运动检测的「上一帧」。
-- 统计：每秒 3 次读回这张 160×120 的小图，交给 Web Worker（`src/workers/stats.worker.ts`）计算直方图、对比度、动态范围、运动和边缘密度。完整画面从不逐帧回传 CPU。
-- 性能：`src/lib/quality.ts` 按实际帧率自动调整渲染分辨率（目标 50 帧，低性能模式 30 帧）；页面隐藏时释放摄像头并暂停处理，离开页面时释放 MediaStream。
+- 只在摄像头送来新帧时上传和绘制（requestVideoFrameCallback，收不到回调时自动退回每帧绘制）；摄像头请求 60 帧。
+- 每种视觉模式是单独的着色器程序，第一次使用时编译。
+- 半分辨率特征纹理（亮度、亮度平方，半精度浮点，生成 mipmap）：局部均值、局部方差、运动比较各只需一次取样，超视觉每像素约 14 次纹理采样。
+- 160×120 的分析通道（亮度、帧间变化、边缘）留在显卡里：超视觉用作运动检测的「上一帧」；每秒 3 次经 PBO + fence 异步读回，交给 Web Worker（`src/workers/stats.worker.ts`）计算直方图、对比度、动态范围、运动和边缘密度。完整画面从不逐帧回传 CPU。
+- 性能：预览按总像素封顶（2.1 百万像素），`src/lib/quality.ts` 按实际帧率在固定档位间调整渲染分辨率（目标为摄像头帧率）；页面隐藏时释放摄像头，离开页面时释放 MediaStream。可选低性能模式（ECO）。
+- 拍照：支持 ImageCapture 的浏览器（安卓 Chrome）用传感器全分辨率静态照片处理；结果在显卡里翻转、异步读回；结果页按需加载。
+- Service Worker 离线缓存：第二次打开秒开，离线也能用。
 - 安全：`public/_headers` 设置内容安全策略，只允许使用摄像头，不允许麦克风和定位。
 
 ```
