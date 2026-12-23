@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #030507;
+  --color-panel: #070b0f;
+  --color-line: #15232b;
+  --color-cyan: #2ee6d6;
+  --color-violet: #a46bff;
+  --color-amber: #ff9a3c;
+  --color-ink: #d7e3e6;
+  --color-dim: #6d8189;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { cursor: pointer; }
+.safe-top { padding-top: max(env(safe-area-inset-top), 0px); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 8px); }
+
+/* Fine instrument grid behind the console */
+.lab-grid {
+  background-image:
+    linear-gradient(rgba(46, 230, 214, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 230, 214, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Corner ticks on panels */
+.ticks { position: relative; }
+.ticks::before, .ticks::after {
+  content: ""; position: absolute; width: 8px; height: 8px; pointer-events: none;
+  border-color: var(--color-cyan); opacity: 0.7;
+}
+.ticks::before { top: -1px; left: -1px; border-top: 1px solid; border-left: 1px solid; }
+.ticks::after { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; }
+
+input[type="range"].lab-range {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent;
+}
+input[type="range"].lab-range::-webkit-slider-runnable-track {
+  height: 2px; background: linear-gradient(90deg, var(--acc, var(--color-cyan)) var(--pct, 0%), var(--color-line) var(--pct, 0%));
+}
+input[type="range"].lab-range::-moz-range-track { height: 2px; background: var(--color-line); }
+input[type="range"].lab-range::-moz-range-progress { height: 2px; background: var(--acc, var(--color-cyan)); }
+input[type="range"].lab-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 2px;
+  background: var(--color-void); border: 1px solid var(--acc, var(--color-cyan)); box-shadow: 0 0 8px var(--acc, var(--color-cyan));
+}
+input[type="range"].lab-range::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 2px; background: var(--color-void); border: 1px solid var(--color-cyan);
+}
+
+@keyframes rec-blink { 50% { opacity: 0.2; } }
+.rec-dot { animation: rec-blink 1s steps(1) infinite; }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+.scanline { animation: scan 3.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .scanline, .rec-dot { animation: none; } }

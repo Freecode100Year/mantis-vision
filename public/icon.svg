@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>MANTIS VISION</title>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#0b1418"/><stop offset="1" stop-color="#030507"/></radialGradient>
+    <linearGradient id="band" x1="0" x2="1"><stop offset="0" stop-color="#a46bff"/><stop offset=".33" stop-color="#2e8bff"/><stop offset=".66" stop-color="#2ee6d6"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>
+    <clipPath id="eye"><ellipse cx="256" cy="256" rx="196" ry="150"/></clipPath>
+    <pattern id="hex" width="34" height="58.9" patternUnits="userSpaceOnUse">
+      <path d="M17 0l17 9.8v19.6L17 39.3 0 29.4V9.8zM0 39.3l17 9.8v19.6M34 39.3l-17 9.8" fill="none" stroke="#2ee6d6" stroke-opacity=".38" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <g clip-path="url(#eye)">
+    <rect x="40" y="90" width="432" height="332" fill="#071116"/>
+    <rect x="40" y="90" width="432" height="332" fill="url(#hex)"/>
+    <rect x="40" y="226" width="432" height="60" fill="url(#band)" opacity=".92"/>
+    <g stroke="#030507" stroke-opacity=".55" stroke-width="2">
+      <path d="M40 236h432M40 246h432M40 256h432M40 266h432M40 276h432"/>
+    </g>
+  </g>
+  <ellipse cx="256" cy="256" rx="196" ry="150" fill="none" stroke="#2ee6d6" stroke-width="6"/>
+  <ellipse cx="256" cy="256" rx="214" ry="166" fill="none" stroke="#2ee6d6" stroke-opacity=".3" stroke-width="2"/>
+  <path d="M60 88h40M60 88v40M452 88h-40M452 88v40M60 424h40M60 424v-40M452 424h-40M452 424v-40" stroke="#ff9a3c" stroke-width="4" fill="none"/>
+</svg>
