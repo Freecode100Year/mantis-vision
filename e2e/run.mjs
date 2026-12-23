@@ -31,31 +31,39 @@ try {
   console.log("start button:", await click("START"));
   await sleep(4000);
   console.log("status:", await ev(`document.body.innerText.match(/LIVE|FAULT|INIT|STANDBY/)?.[0]`));
+  const mobile = !!process.env.MOBILE;
+  const mode = (zh) => ev(`(() => { const b = [...document.querySelectorAll('nav[aria-label="视觉模式"] button')].find(b => b.textContent.includes(${JSON.stringify(zh)})); if (b) b.click(); return !!b; })()`);
   const steps = [
-    ["A1-false", ["A · MULTISPECTRAL", "多光谱伪彩"]],
-    ["A2-ir", ["红外风格"]],
-    ["A3-uv", ["紫外风格"]],
-    ["B1-filter0", ["B · POLARIZATION", "偏振片视图", "0°"]],
-    ["B2-filter90", ["90°"]],
-    ["B3-aop", ["AoP / DoLP 伪彩"]],
-    ["C1-honeycomb", ["C · COMPOUND EYE", "蜂窝"]],
-    ["C2-windows", ["多视窗"]],
-    ["C3-radial", ["径向"]],
-    ["D1-hyper", ["D · HYPERVISION"]],
+    ["A1-false", "多光谱", ["多光谱伪彩"]],
+    ["A2-ir", "多光谱", ["红外风格"]],
+    ["A3-uv", "多光谱", ["紫外风格"]],
+    ["B1-filter0", "偏振", ["偏振片视图", "0°"]],
+    ["B2-filter90", "偏振", ["90°"]],
+    ["B3-aop", "偏振", ["AoP / DoLP 伪彩"]],
+    ["C1-honeycomb", "复眼", ["蜂窝"]],
+    ["C2-windows", "复眼", ["多视窗"]],
+    ["C3-radial", "复眼", ["径向"]],
+    ["D1-hyper", "超视觉", []],
   ];
-  for (const [name, clicks] of steps) {
-    for (const c of clicks) if (!(await click(c))) problems.push(`button not found: ${c}`);
+  for (const [name, m, clicks] of steps) {
+    if (!(await mode(m))) problems.push(`mode not found: ${m}`);
+    await sleep(300);
+    if (clicks.length) {
+      if (mobile) { await click("调节"); await sleep(400); }
+      for (const c of clicks) if (!(await click(c))) problems.push(`button not found: ${c}`);
+      if (mobile) { await click("完成"); await sleep(300); }
+    }
     await sleep(1500);
     await shot(name);
   }
+  if (mobile) { await click("调节"); await sleep(500); await shot("S1-console-sheet"); await click("完成"); await click("数据"); await sleep(1200); await shot("S2-data-sheet"); await click("完成"); }
   console.log("fps/scale:", await ev(`[...document.querySelectorAll("span")].map(s => s.textContent).filter(t => /FPS/.test(t)).join(" ")`));
   console.log("stats panel:", await ev(`/平均亮度/.test(document.body.innerText) ? "present" : "missing"`));
   // compare split
-  await ev(`(() => { const b = [...document.querySelectorAll("button")].find(b => b.textContent.includes("分屏对比")); b && b.click(); })()`);
-  await sleep(1200); await shot("E1-compare");
-  await ev(`(() => { const b = [...document.querySelectorAll("button")].find(b => b.textContent.includes("分屏对比")); b && b.click(); })()`);
+  const compare = async () => { if (mobile) await click("调节"); await sleep(300); await click("分屏对比"); if (mobile) await click("完成"); };
+  await compare(); await sleep(1200); await shot("E1-compare"); await compare();
   // photo
-  await click("C · COMPOUND EYE"); await click("蜂窝"); await sleep(800);
+  await mode("复眼"); await sleep(800);
   const shutter = `(() => { const b = document.querySelector('button[aria-label="拍照"]'); b && b.click(); return !!b; })()`;
   console.log("photo shutter:", await ev(shutter)); await sleep(2500);
   console.log("review:", await ev(`document.querySelector('[role=dialog]') ? "open" : "none"`));
@@ -64,7 +72,7 @@ try {
   console.log("photo size:", await ev(`(() => { const i = document.querySelector('[role=dialog] img'); return i ? i.naturalWidth + "x" + i.naturalHeight : "none"; })()`));
   await click("CLOSE"); await sleep(500);
   // video
-  await click("VIDEO"); await sleep(300);
+  if (!(await click("VIDEO"))) await click("视频"); await sleep(300);
   await ev(`document.querySelector('button[aria-label="开始录像"]').click()`); await sleep(2600);
   await shot("G1-recording");
   await ev(`document.querySelector('button[aria-label="停止录像"]').click()`); await sleep(2500);
